@@ -16,6 +16,7 @@ struct MacroParseResult {
 class MacroParser {
 public:
     static MacroParseResult parseXdBotJson(std::string_view json);
+    static MacroParseResult parseXdBotBinary(std::string_view bytes);
 };
 
 } // namespace frameperfected
