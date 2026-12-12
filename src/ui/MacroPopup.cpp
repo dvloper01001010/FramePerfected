@@ -3,7 +3,7 @@
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
 
-#include "core/MacroParser.hpp"
+#include "../core/MacroParser.hpp"
 
 using namespace geode::prelude;
 
