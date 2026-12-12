@@ -14,9 +14,10 @@ class MacroPopup final : public geode::Popup {
 protected:
     CCLabelBMFont* m_status = nullptr;
     CCLabelBMFont* m_libraryStatus = nullptr;
+    CCMenu* m_savedMenu = nullptr;
 
     bool init() {
-        if (!Popup::init(300.f, 205.f)) {
+        if (!Popup::init(300.f, 245.f)) {
             return false;
         }
 
@@ -27,7 +28,7 @@ protected:
             "bigFont.fnt"
         );
         info->setScale(0.38f);
-        info->setPosition({150.f, 155.f});
+        info->setPosition({150.f, 190.f});
         this->addChild(info);
 
         m_status = CCLabelBMFont::create(
@@ -35,7 +36,7 @@ protected:
             "bigFont.fnt"
         );
         m_status->setScale(0.40f);
-        m_status->setPosition({150.f, 119.f});
+        m_status->setPosition({150.f, 153.f});
         this->addChild(m_status);
 
         m_libraryStatus = CCLabelBMFont::create(
@@ -43,7 +44,7 @@ protected:
             "bigFont.fnt"
         );
         m_libraryStatus->setScale(0.38f);
-        m_libraryStatus->setPosition({150.f, 88.f});
+        m_libraryStatus->setPosition({150.f, 122.f});
         this->addChild(m_libraryStatus);
 
         auto importLabel = CCLabelBMFont::create(
@@ -57,8 +58,17 @@ protected:
         );
         auto menu = CCMenu::create();
         menu->addChild(importButton);
-        menu->setPosition({150.f, 47.f});
+        menu->setPosition({150.f, 82.f});
         this->addChild(menu);
+
+        auto savedTitle = CCLabelBMFont::create("Saved macros", "bigFont.fnt");
+        savedTitle->setScale(0.38f);
+        savedTitle->setPosition({150.f, 55.f});
+        this->addChild(savedTitle);
+
+        m_savedMenu = CCMenu::create();
+        m_savedMenu->setPosition({150.f, 29.f});
+        this->addChild(m_savedMenu);
 
         refreshLibraryCount();
         restoreLatestMacro();
@@ -88,6 +98,22 @@ protected:
         const auto count = MacroStorage::count();
         const auto label = fmt::format("Saved macros: {}", count);
         m_libraryStatus->setString(label.c_str());
+
+        if (m_savedMenu) {
+            m_savedMenu->removeAllChildren();
+            const auto visibleCount = std::min<std::size_t>(count, 4);
+            for (std::size_t i = 0; i < visibleCount; ++i) {
+                auto text = fmt::format("Load {}", i + 1);
+                auto buttonLabel = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
+                buttonLabel->setScale(0.34f);
+                auto button = CCMenuItemSpriteExtra::create(
+                    buttonLabel, this, menu_selector(MacroPopup::onLoadSaved)
+                );
+                button->setTag(static_cast<int>(i));
+                button->setPosition({-105.f + static_cast<float>(i) * 70.f, 0.f});
+                m_savedMenu->addChild(button);
+            }
+        }
     }
 
     void showMacroSummary(MacroData const& macro, char const* prefix = "Loaded") {
@@ -99,6 +125,31 @@ protected:
             macro.ticksPerSecond
         );
         setStatus(summary);
+    }
+
+    void onLoadSaved(CCObject* sender) {
+        auto* node = static_cast<CCNode*>(sender);
+        const auto index = node->getTag();
+        if (index < 0) return;
+
+        auto macros = MacroStorage::loadAll();
+        if (static_cast<std::size_t>(index) >= macros.size()) {
+            setStatus("Saved macro is no longer available");
+            refreshLibraryCount();
+            return;
+        }
+
+        const auto& contents = macros[static_cast<std::size_t>(index)];
+        const auto first = contents.find_first_not_of(" \\t\\r\\n");
+        const bool isJson = first != std::string::npos && contents[first] == '{';
+        auto parsed = isJson ? MacroParser::parseXdBotJson(contents)
+                             : MacroParser::parseXdBotBinary(contents);
+        if (!parsed.success) {
+            setStatus("Saved macro failed validation");
+            log::warn("A saved macro failed validation: {}", parsed.error);
+            return;
+        }
+        showMacroSummary(parsed.macro, "Loaded");
     }
 
     void onImport(CCObject*) {
