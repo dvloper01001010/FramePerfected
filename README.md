@@ -23,8 +23,8 @@ The Android persistent-folder picker is also not implemented in this first scaff
 ## Target environment
 
 The project metadata is initially set for the previously reported environment:
-- Geode: 5.11.2
-- Geometry Dash: 2.2081
+- Geode: 6.0.0
+- Geometry Dash: 2.209
 - Android ABI: arm64-v8a (android64)
 
 If your installed versions have changed, update `mod.json` and build against the
