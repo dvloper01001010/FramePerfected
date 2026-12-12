@@ -1,7 +1,5 @@
-
 #pragma once
 
-#include <cstdint>
 #include <functional>
 #include <vector>
 
@@ -30,6 +28,8 @@ using ReplayValidator = std::function<ReplayResult(int offset)>;
 
 class WindowScanner {
 public:
+    // Tests every integer offset in [-radius, +radius].
+    // Inconclusive samples split windows rather than being treated as passes.
     static std::vector<FrameWindow> scan(
         const ScanConfig& config,
         const ReplayValidator& validator
