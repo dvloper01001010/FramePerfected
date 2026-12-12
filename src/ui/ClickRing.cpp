@@ -12,14 +12,14 @@ static void showClickRing(GJBaseGameLayer* layer, PlayerObject* player) {
     if (!ring) return;
 
     const ccColor4F ringColor = {1.f, 0.92f, 0.20f, 0.95f};
+    const ccColor4F transparent = {0.f, 0.f, 0.f, 0.f};
     ring->drawCircle(
         CCPointZero,
         19.f,
-        0.f,
-        48,
-        false,
+        ringColor,
         2.5f,
-        ringColor
+        transparent,
+        48
     );
 
     ring->setPosition(player->getPosition());
