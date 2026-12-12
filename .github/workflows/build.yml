@@ -1,4 +1,3 @@
-
 name: Build FramePerfected Android64
 
 on:
@@ -15,6 +14,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Test frame-window scanner
+        run: |
+          g++ -std=c++23 -Wall -Wextra -Werror \
+            tests/window_scanner_test.cpp src/core/WindowScanner.cpp \
+            -o window_scanner_test
+          ./window_scanner_test
+
       - name: Build Geode mod
         id: build
         uses: geode-sdk/build-geode-mod@main
@@ -28,4 +34,3 @@ jobs:
           name: FramePerfected-Android64
           path: ${{ steps.build.outputs.build-output }}/*.geode
           if-no-files-found: error
-          
