@@ -35,9 +35,12 @@ bool MacroStorage::saveLatest(std::string_view contents, std::string& error) {
         return false;
     }
 
+    const bool isBinary = !contents.empty() && contents.front() != '{' && contents.front() != '[';
+    const auto extension = isBinary ? ".gdr" : ".json";
     const auto archiveName = fmt::format(
-        "macro_{:016x}.json",
-        contentHash(contents)
+        "macro_{:016x}{}",
+        contentHash(contents),
+        extension
     );
 
     // Keep a content-addressed copy, so importing the same file twice
@@ -53,7 +56,7 @@ bool MacroStorage::saveLatest(std::string_view contents, std::string& error) {
 
     // This small pointer file makes the last imported macro easy to restore.
     auto latest = geode::utils::file::writeStringSafe(
-        directory / "latest.json",
+        directory / (isBinary ? "latest.gdr" : "latest.json"),
         contents
     );
     if (latest.isErr()) {
@@ -65,11 +68,11 @@ bool MacroStorage::saveLatest(std::string_view contents, std::string& error) {
 }
 
 std::optional<std::string> MacroStorage::loadLatest() {
-    auto contents = geode::utils::file::readString(
-        macroDirectory() / "latest.json"
-    );
-    if (contents.isErr()) return std::nullopt;
-    return contents.unwrap();
+    auto json = geode::utils::file::readString(macroDirectory() / "latest.json");
+    if (json.isOk()) return json.unwrap();
+    auto binary = geode::utils::file::readString(macroDirectory() / "latest.gdr");
+    if (binary.isErr()) return std::nullopt;
+    return binary.unwrap();
 }
 
 std::size_t MacroStorage::count() {
@@ -79,7 +82,8 @@ std::size_t MacroStorage::count() {
     std::size_t total = 0;
     for (const auto& path : files.unwrap()) {
         const auto name = path.string();
-        if (name.ends_with(".json") && name != "latest.json") {
+        if ((name.ends_with(".json") && name != "latest.json") ||
+            (name.ends_with(".gdr") && name != "latest.gdr")) {
             ++total;
         }
     }
