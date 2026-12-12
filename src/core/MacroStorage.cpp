@@ -35,7 +35,10 @@ bool MacroStorage::saveLatest(std::string_view contents, std::string& error) {
         return false;
     }
 
-    const bool isBinary = !contents.empty() && contents.front() != '{' && contents.front() != '[';
+    const auto first = contents.find_first_not_of(" \\t\\r\\n");
+    const bool isJson = first != std::string_view::npos &&
+        (contents[first] == '{' || contents[first] == '[');
+    const bool isBinary = !isJson;
     const auto extension = isBinary ? ".gdr" : ".json";
     const auto archiveName = fmt::format(
         "macro_{:016x}{}",
@@ -64,13 +67,34 @@ bool MacroStorage::saveLatest(std::string_view contents, std::string& error) {
         return false;
     }
 
+    // Write the format marker last, so restoration always selects the newest import.
+    auto format = geode::utils::file::writeStringSafe(
+        directory / "latest.format",
+        isBinary ? "gdr" : "json"
+    );
+    if (format.isErr()) {
+        error = "The macro was archived, but its latest-format marker could not be updated.";
+        return false;
+    }
+
     return true;
 }
 
 std::optional<std::string> MacroStorage::loadLatest() {
-    auto json = geode::utils::file::readString(macroDirectory() / "latest.json");
+    const auto directory = macroDirectory();
+    auto format = geode::utils::file::readString(directory / "latest.format");
+    if (format.isOk()) {
+        const auto selected = format.unwrap();
+        auto latest = geode::utils::file::readString(
+            directory / (selected == "gdr" ? "latest.gdr" : "latest.json")
+        );
+        if (latest.isOk()) return latest.unwrap();
+    }
+
+    // Backward-compatible fallback for libraries created before latest.format.
+    auto json = geode::utils::file::readString(directory / "latest.json");
     if (json.isOk()) return json.unwrap();
-    auto binary = geode::utils::file::readString(macroDirectory() / "latest.gdr");
+    auto binary = geode::utils::file::readString(directory / "latest.gdr");
     if (binary.isErr()) return std::nullopt;
     return binary.unwrap();
 }
