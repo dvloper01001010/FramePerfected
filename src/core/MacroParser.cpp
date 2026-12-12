@@ -316,11 +316,11 @@ class MsgPackReader {
 
     bool readLength(std::uint8_t marker, std::size_t& length) {
         std::uint64_t value = 0;
-        if (marker == 0xd9 || marker == 0xdc || marker == 0xde) {
+        if (marker == 0xd9) {
             if (!readUnsigned(1, value)) return false;
-        } else if (marker == 0xda || marker == 0xdd || marker == 0xdf) {
+        } else if (marker == 0xda || marker == 0xdc || marker == 0xde) {
             if (!readUnsigned(2, value)) return false;
-        } else if (marker == 0xdb) {
+        } else if (marker == 0xdb || marker == 0xdd || marker == 0xdf) {
             if (!readUnsigned(4, value)) return false;
         } else {
             return false;
@@ -463,7 +463,7 @@ bool msgNumber(MsgValue const* value, double& out) {
 bool msgUnsigned(MsgValue const* value, std::uint64_t& out) {
     double number = 0.0;
     if (!msgNumber(value, number) || number < 0.0 ||
-        number > static_cast<double>(std::numeric_limits<std::uint64_t>::max()) ||
+        number >= std::ldexp(1.0, 64) ||
         std::floor(number) != number) return false;
     out = static_cast<std::uint64_t>(number);
     return true;
