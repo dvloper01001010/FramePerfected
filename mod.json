@@ -1,0 +1,12 @@
+{
+    "geode": "v5.11.2",
+    "gd": {
+        "android": "2.2081"
+    },
+    "id": "frameperfected.frameperfected",
+    "name": "FramePerfected",
+    "version": "v0.1.0",
+    "developer": "FramePerfected",
+    "description": "A macro analysis and frame-window research tool.",
+    "repository": "https://example.invalid/frameperfected"
+}
