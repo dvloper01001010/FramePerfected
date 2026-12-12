@@ -1,0 +1,89 @@
+#include "MacroStorage.hpp"
+
+#include <Geode/Geode.hpp>
+#include <Geode/utils/file.hpp>
+
+#include <cstdint>
+#include <string>
+
+using namespace geode::prelude;
+
+namespace frameperfected {
+namespace {
+
+asp::fs::Path macroDirectory() {
+    return Mod::get()->getSaveDir() / "macros";
+}
+
+std::uint64_t contentHash(std::string_view data) {
+    // FNV-1a 64-bit: deterministic across app launches and devices.
+    std::uint64_t hash = 14695981039346656037ull;
+    for (unsigned char byte : data) {
+        hash ^= byte;
+        hash *= 1099511628211ull;
+    }
+    return hash;
+}
+
+} // namespace
+
+bool MacroStorage::saveLatest(std::string_view contents, std::string& error) {
+    const auto directory = macroDirectory();
+    auto created = geode::utils::file::createDirectoryAll(directory);
+    if (created.isErr()) {
+        error = "Could not create the macro library directory.";
+        return false;
+    }
+
+    const auto archiveName = fmt::format(
+        "macro_{:016x}.json",
+        contentHash(contents)
+    );
+
+    // Keep a content-addressed copy, so importing the same file twice
+    // does not create duplicate archive entries.
+    auto archived = geode::utils::file::writeStringSafe(
+        directory / archiveName,
+        contents
+    );
+    if (archived.isErr()) {
+        error = "Could not save the macro in the library.";
+        return false;
+    }
+
+    // This small pointer file makes the last imported macro easy to restore.
+    auto latest = geode::utils::file::writeStringSafe(
+        directory / "latest.json",
+        contents
+    );
+    if (latest.isErr()) {
+        error = "The macro was archived, but the latest-macro pointer could not be updated.";
+        return false;
+    }
+
+    return true;
+}
+
+std::optional<std::string> MacroStorage::loadLatest() {
+    auto contents = geode::utils::file::readString(
+        macroDirectory() / "latest.json"
+    );
+    if (contents.isErr()) return std::nullopt;
+    return contents.unwrap();
+}
+
+std::size_t MacroStorage::count() {
+    auto files = geode::utils::file::readDirectory(macroDirectory());
+    if (files.isErr()) return 0;
+
+    std::size_t total = 0;
+    for (const auto& path : files.unwrap()) {
+        const auto name = path.string();
+        if (name.ends_with(".json") && name != "latest.json") {
+            ++total;
+        }
+    }
+    return total;
+}
+
+} // namespace frameperfected
