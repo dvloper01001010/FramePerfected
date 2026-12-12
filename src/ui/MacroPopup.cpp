@@ -19,6 +19,8 @@ protected:
     CCLabelBMFont* m_status = nullptr;
     CCLabelBMFont* m_libraryStatus = nullptr;
     CCMenu* m_savedMenu = nullptr;
+    CCMenu* m_pageMenu = nullptr;
+    std::size_t m_libraryPage = 0;
 
     bool init() {
         if (!Popup::init(300.f, 245.f)) {
@@ -74,6 +76,10 @@ protected:
         m_savedMenu->setPosition({150.f, 29.f});
         this->addChild(m_savedMenu);
 
+        m_pageMenu = CCMenu::create();
+        m_pageMenu->setPosition({150.f, 8.f});
+        this->addChild(m_pageMenu);
+
         refreshLibraryCount();
         restoreLatestMacro();
         return true;
@@ -99,27 +105,71 @@ protected:
 
     void refreshLibraryCount() {
         if (!m_libraryStatus) return;
-        const auto count = MacroStorage::count();
+        const auto macros = MacroStorage::loadAll();
+        const auto count = macros.size();
         const auto label = fmt::format("Saved macros: {}", count);
         m_libraryStatus->setString(label.c_str());
 
+        const auto pageCount = (count + 3) / 4;
+        if (pageCount == 0) m_libraryPage = 0;
+        else if (m_libraryPage >= pageCount) m_libraryPage = pageCount - 1;
+
         if (m_savedMenu) {
             m_savedMenu->removeAllChildren();
-            const auto visibleCount = std::min<std::size_t>(count, 4);
-            for (std::size_t i = 0; i < visibleCount; ++i) {
-                auto text = fmt::format("Load {}", i + 1);
-                auto buttonLabel = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
-                buttonLabel->setScale(0.34f);
+            const auto begin = m_libraryPage * 4;
+            const auto end = std::min(count, begin + 4);
+            for (std::size_t i = begin; i < end; ++i) {
+                auto parsed = [&]() {
+                    const auto first = macros[i].find_first_not_of(" \\t\\r\\n");
+                    const bool json = first != std::string::npos && macros[i][first] == '{';
+                    return json ? MacroParser::parseXdBotJson(macros[i])
+                                : MacroParser::parseXdBotBinary(macros[i]);
+                }();
+                std::string buttonText = parsed.success && !parsed.macro.levelName.empty()
+                    ? parsed.macro.levelName : fmt::format("Macro {}", i + 1);
+                if (buttonText.size() > 9) buttonText = buttonText.substr(0, 8) + "…";
+                auto buttonLabel = CCLabelBMFont::create(buttonText.c_str(), "bigFont.fnt");
+                buttonLabel->setScale(0.30f);
                 auto button = CCMenuItemSpriteExtra::create(
                     buttonLabel, this, menu_selector(MacroPopup::onLoadSaved)
                 );
                 button->setTag(static_cast<int>(i));
-                button->setPosition({-105.f + static_cast<float>(i) * 70.f, 0.f});
+                button->setPosition({-105.f + static_cast<float>(i - begin) * 70.f, 0.f});
                 m_savedMenu->addChild(button);
+            }
+        }
+
+        if (m_pageMenu) {
+            m_pageMenu->removeAllChildren();
+            if (pageCount > 1) {
+                auto prevLabel = CCLabelBMFont::create("< Prev", "bigFont.fnt");
+                prevLabel->setScale(0.30f);
+                auto prev = CCMenuItemSpriteExtra::create(
+                    prevLabel, this, menu_selector(MacroPopup::onPreviousPage)
+                );
+                prev->setPosition({-45.f, 0.f});
+                m_pageMenu->addChild(prev);
+                auto nextLabel = CCLabelBMFont::create("Next >", "bigFont.fnt");
+                nextLabel->setScale(0.30f);
+                auto next = CCMenuItemSpriteExtra::create(
+                    nextLabel, this, menu_selector(MacroPopup::onNextPage)
+                );
+                next->setPosition({45.f, 0.f});
+                m_pageMenu->addChild(next);
             }
         }
     }
 
+    void onPreviousPage(CCObject*) {
+        if (m_libraryPage > 0) --m_libraryPage;
+        refreshLibraryCount();
+    }
+
+    void onNextPage(CCObject*) {
+        const auto pages = (MacroStorage::count() + 3) / 4;
+        if (m_libraryPage + 1 < pages) ++m_libraryPage;
+        refreshLibraryCount();
+    }
     void showMacroSummary(MacroData const& macro, char const* prefix = "Loaded") {
         const auto summary = fmt::format(
             "{}: {} events | {} frame fixes | {:.0f} TPS",
