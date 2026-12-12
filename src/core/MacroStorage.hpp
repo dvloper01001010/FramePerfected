@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace frameperfected {
 
@@ -17,6 +18,9 @@ public:
 
     // Counts stored JSON files in the macro library.
     static std::size_t count();
+
+    // Loads archived macros in a stable filename order for the library picker.
+    static std::vector<std::string> loadAll();
 };
 
 } // namespace frameperfected
