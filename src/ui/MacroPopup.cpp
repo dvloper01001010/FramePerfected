@@ -4,6 +4,7 @@
 #include <Geode/utils/file.hpp>
 
 #include "../core/MacroParser.hpp"
+#include "../core/MacroStorage.hpp"
 
 using namespace geode::prelude;
 
@@ -12,9 +13,10 @@ namespace frameperfected {
 class MacroPopup final : public geode::Popup {
 protected:
     CCLabelBMFont* m_status = nullptr;
+    CCLabelBMFont* m_libraryStatus = nullptr;
 
     bool init() {
-        if (!Popup::init(300.f, 190.f)) {
+        if (!Popup::init(300.f, 205.f)) {
             return false;
         }
 
@@ -25,16 +27,24 @@ protected:
             "bigFont.fnt"
         );
         info->setScale(0.38f);
-        info->setPosition({150.f, 142.f});
+        info->setPosition({150.f, 155.f});
         this->addChild(info);
 
         m_status = CCLabelBMFont::create(
             "No macro loaded",
             "bigFont.fnt"
         );
-        m_status->setScale(0.42f);
-        m_status->setPosition({150.f, 103.f});
+        m_status->setScale(0.40f);
+        m_status->setPosition({150.f, 119.f});
         this->addChild(m_status);
+
+        m_libraryStatus = CCLabelBMFont::create(
+            "Saved macros: 0",
+            "bigFont.fnt"
+        );
+        m_libraryStatus->setScale(0.38f);
+        m_libraryStatus->setPosition({150.f, 88.f});
+        this->addChild(m_libraryStatus);
 
         auto importLabel = CCLabelBMFont::create(
             "Import JSON",
@@ -47,10 +57,44 @@ protected:
         );
         auto menu = CCMenu::create();
         menu->addChild(importButton);
-        menu->setPosition({150.f, 52.f});
+        menu->setPosition({150.f, 47.f});
         this->addChild(menu);
 
+        refreshLibraryCount();
+        restoreLatestMacro();
         return true;
+    }
+
+    void restoreLatestMacro() {
+        auto saved = MacroStorage::loadLatest();
+        if (!saved) return;
+
+        auto parsed = MacroParser::parseXdBotJson(*saved);
+        if (!parsed.success) {
+            setStatus("Saved macro could not be restored");
+            log::warn("The latest saved macro failed validation: {}", parsed.error);
+            return;
+        }
+
+        showMacroSummary(parsed.macro, "Restored");
+    }
+
+    void refreshLibraryCount() {
+        if (!m_libraryStatus) return;
+        const auto count = MacroStorage::count();
+        const auto label = fmt::format("Saved macros: {}", count);
+        m_libraryStatus->setString(label.c_str());
+    }
+
+    void showMacroSummary(MacroData const& macro, char const* prefix = "Loaded") {
+        const auto summary = fmt::format(
+            "{}: {} events | {} frame fixes | {:.0f} TPS",
+            prefix,
+            macro.events.size(),
+            macro.frameFixes.size(),
+            macro.ticksPerSecond
+        );
+        setStatus(summary);
     }
 
     void onImport(CCObject*) {
@@ -86,26 +130,27 @@ protected:
                     return;
                 }
 
-                auto parsed = MacroParser::parseXdBotJson(contents.unwrap());
+                const auto rawMacro = contents.unwrap();
+                auto parsed = MacroParser::parseXdBotJson(rawMacro);
                 if (!parsed.success) {
                     self->setStatus(parsed.error.c_str());
                     return;
                 }
 
-                const auto& macro = parsed.macro;
-                const auto summary = fmt::format(
-                    "{} events | {} frame fixes | {:.0f} TPS",
-                    macro.events.size(),
-                    macro.frameFixes.size(),
-                    macro.ticksPerSecond
-                );
-                self->setStatus(summary.c_str());
+                std::string storageError;
+                if (!MacroStorage::saveLatest(rawMacro, storageError)) {
+                    self->setStatus(storageError);
+                    return;
+                }
+
+                self->showMacroSummary(parsed.macro, "Saved");
+                self->refreshLibraryCount();
 
                 log::info(
-                    "Imported xdBot JSON: {} events, {} frame fixes, {} TPS",
-                    macro.events.size(),
-                    macro.frameFixes.size(),
-                    macro.ticksPerSecond
+                    "Saved xdBot JSON macro: {} events, {} frame fixes, {} TPS",
+                    parsed.macro.events.size(),
+                    parsed.macro.frameFixes.size(),
+                    parsed.macro.ticksPerSecond
                 );
             }
         );
