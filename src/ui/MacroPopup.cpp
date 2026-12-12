@@ -1,4 +1,8 @@
 #include <Geode/Geode.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <string>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
