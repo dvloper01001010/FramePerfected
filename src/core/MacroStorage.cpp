@@ -3,8 +3,10 @@
 #include <Geode/Geode.hpp>
 #include <Geode/utils/file.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 using namespace geode::prelude;
 
@@ -112,6 +114,30 @@ std::size_t MacroStorage::count() {
         }
     }
     return total;
+}
+
+
+std::vector<std::string> MacroStorage::loadAll() {
+    std::vector<std::string> macros;
+    auto files = geode::utils::file::readDirectory(macroDirectory());
+    if (files.isErr()) return macros;
+
+    auto paths = files.unwrap();
+    std::sort(paths.begin(), paths.end(), [](const auto& a, const auto& b) {
+        return a.string() < b.string();
+    });
+
+    for (const auto& path : paths) {
+        const auto name = path.string();
+        const bool archivedMacro =
+            (name.ends_with(".json") && !name.ends_with("latest.json")) ||
+            (name.ends_with(".gdr") && !name.ends_with("latest.gdr"));
+        if (!archivedMacro) continue;
+
+        auto contents = geode::utils::file::readString(path);
+        if (contents.isOk()) macros.push_back(contents.unwrap());
+    }
+    return macros;
 }
 
 } // namespace frameperfected
