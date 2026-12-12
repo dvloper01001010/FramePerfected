@@ -23,7 +23,7 @@ protected:
         this->setTitle("FramePerfected");
 
         auto info = CCLabelBMFont::create(
-            "Import an xdBot JSON macro to inspect it.",
+            "Import an xdBot JSON or GDR macro.",
             "bigFont.fnt"
         );
         info->setScale(0.38f);
@@ -47,7 +47,7 @@ protected:
         this->addChild(m_libraryStatus);
 
         auto importLabel = CCLabelBMFont::create(
-            "Import JSON",
+            "Import Macro",
             "bigFont.fnt"
         );
         auto importButton = CCMenuItemSpriteExtra::create(
@@ -155,7 +155,7 @@ protected:
                 self->refreshLibraryCount();
 
                 log::info(
-                    "Saved xdBot JSON macro: {} events, {} frame fixes, {} TPS",
+                    "Saved xdBot macro: {} events, {} frame fixes, {} TPS",
                     parsed.macro.events.size(),
                     parsed.macro.frameFixes.size(),
                     parsed.macro.ticksPerSecond
