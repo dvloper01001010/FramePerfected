@@ -69,7 +69,11 @@ protected:
         auto saved = MacroStorage::loadLatest();
         if (!saved) return;
 
-        auto parsed = MacroParser::parseXdBotJson(*saved);
+        const auto savedFirst = saved->find_first_not_of(" \t\r\n");
+        const bool savedIsJson = savedFirst != std::string::npos && (*saved)[savedFirst] == '{';
+        auto parsed = savedIsJson
+            ? MacroParser::parseXdBotJson(*saved)
+            : MacroParser::parseXdBotBinary(*saved);
         if (!parsed.success) {
             setStatus("Saved macro could not be restored");
             log::warn("The latest saved macro failed validation: {}", parsed.error);
@@ -100,8 +104,8 @@ protected:
     void onImport(CCObject*) {
         geode::utils::file::FilePickOptions options;
         options.filters.push_back({
-            "xdBot JSON macro",
-            {"*.json"}
+            "xdBot macro files",
+            {"*.json", "*.gdr"}
         });
 
         Ref<MacroPopup> self = this;
@@ -131,7 +135,11 @@ protected:
                 }
 
                 const auto rawMacro = contents.unwrap();
-                auto parsed = MacroParser::parseXdBotJson(rawMacro);
+                const auto first = rawMacro.find_first_not_of(" \t\r\n");
+                const bool isJson = first != std::string::npos && rawMacro[first] == '{';
+                auto parsed = isJson
+                    ? MacroParser::parseXdBotJson(rawMacro)
+                    : MacroParser::parseXdBotBinary(rawMacro);
                 if (!parsed.success) {
                     self->setStatus(parsed.error.c_str());
                     return;
